@@ -61,18 +61,27 @@ $null = Invoke-CurlCapture -FileName 'getbookreview' -CommandText "curl.exe -sS 
 $username = 'student_' + (Get-Date -Format 'yyyyMMdd_HHmmss')
 $password = 'ReviewPass123!'
 $registerBody = @{ username = $username; password = $password } | ConvertTo-Json -Compress
-$null = Invoke-CurlCapture -FileName 'register' -CommandText "curl.exe -sS -f -X POST $BaseUrl/register -H Content-Type:application/json -d JSON_BODY" -CurlArgs @('-sS','-f','-X','POST',"$BaseUrl/register",'-H','Content-Type: application/json','-d',$registerBody)
+$registerFile = Join-Path $env:TEMP ($username + '-register.json')
+[System.IO.File]::WriteAllText($registerFile, $registerBody, (New-Object System.Text.UTF8Encoding($false)))
+$null = Invoke-CurlCapture -FileName 'register' -CommandText "curl.exe -sS -f -X POST $BaseUrl/register -H Content-Type:application/json --data-binary @register.json" -CurlArgs @('-sS','-f','-X','POST',"$BaseUrl/register",'-H','Content-Type: application/json','--data-binary',"@$registerFile")
+Remove-Item -LiteralPath $registerFile -Force
 
 # Task 8: log in as the newly registered user and retain the JWT for review operations.
 $loginBody = @{ username = $username; password = $password } | ConvertTo-Json -Compress
-$loginOutput = Invoke-CurlCapture -FileName 'login' -CommandText "curl.exe -sS -f -X POST $BaseUrl/customer/login -H Content-Type:application/json -d JSON_BODY" -CurlArgs @('-sS','-f','-X','POST',"$BaseUrl/customer/login",'-H','Content-Type: application/json','-d',$loginBody)
+$loginFile = Join-Path $env:TEMP ($username + '-login.json')
+[System.IO.File]::WriteAllText($loginFile, $loginBody, (New-Object System.Text.UTF8Encoding($false)))
+$loginOutput = Invoke-CurlCapture -FileName 'login' -CommandText "curl.exe -sS -f -X POST $BaseUrl/customer/login -H Content-Type:application/json --data-binary @login.json" -CurlArgs @('-sS','-f','-X','POST',"$BaseUrl/customer/login",'-H','Content-Type: application/json','--data-binary',"@$loginFile")
+Remove-Item -LiteralPath $loginFile -Force
 $loginInfo = $loginOutput | ConvertFrom-Json
 if (-not $loginInfo.accessToken) { throw 'Login response did not contain an accessToken.' }
 $token = $loginInfo.accessToken
 
 # Task 9: add a review for ISBN 1.
 $reviewBody = @{ review = 'A thoughtful and engaging book. Review submitted for the Express Book Reviews final project.' } | ConvertTo-Json -Compress
-$null = Invoke-CurlCapture -FileName 'reviewadded' -CommandText "curl.exe -sS -f -X PUT $BaseUrl/customer/auth/review/1 -H Authorization:Bearer_TOKEN -H Content-Type:application/json -d JSON_BODY" -CurlArgs @('-sS','-f','-X','PUT',"$BaseUrl/customer/auth/review/1",'-H',"Authorization: Bearer $token",'-H','Content-Type: application/json','-d',$reviewBody)
+$reviewFile = Join-Path $env:TEMP ($username + '-review.json')
+[System.IO.File]::WriteAllText($reviewFile, $reviewBody, (New-Object System.Text.UTF8Encoding($false)))
+$null = Invoke-CurlCapture -FileName 'reviewadded' -CommandText "curl.exe -sS -f -X PUT $BaseUrl/customer/auth/review/1 -H Authorization:Bearer_TOKEN -H Content-Type:application/json --data-binary @review.json" -CurlArgs @('-sS','-f','-X','PUT',"$BaseUrl/customer/auth/review/1",'-H',"Authorization: Bearer $token",'-H','Content-Type: application/json','--data-binary',"@$reviewFile")
+Remove-Item -LiteralPath $reviewFile -Force
 
 # Task 10: delete the review created in Task 9.
 $null = Invoke-CurlCapture -FileName 'deletereview' -CommandText "curl.exe -sS -f -X DELETE $BaseUrl/customer/auth/review/1 -H Authorization:Bearer_TOKEN" -CurlArgs @('-sS','-f','-X','DELETE',"$BaseUrl/customer/auth/review/1",'-H',"Authorization: Bearer $token")
