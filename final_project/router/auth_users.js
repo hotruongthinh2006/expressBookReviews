@@ -39,6 +39,20 @@ regd_users.put('/auth/review/:isbn', (req, res) => {
   return res.status(200).json({ message: 'Review added/updated successfully.', reviews: book.reviews });
 });
 
+// Delete the authenticated user's review for a book.
+regd_users.delete('/auth/review/:isbn', (req, res) => {
+  const book = books[req.params.isbn];
+  if (!book) return res.status(404).json({ message: 'Book not found.' });
+
+  const username = req.user.username;
+  if (!Object.prototype.hasOwnProperty.call(book.reviews, username)) {
+    return res.status(404).json({ message: 'No review found for this user.' });
+  }
+
+  delete book.reviews[username];
+  return res.status(200).json({ message: 'Review deleted successfully.', reviews: book.reviews });
+});
+
 module.exports.authenticated = regd_users;
 module.exports.isValid = isValid;
 module.exports.users = users;
